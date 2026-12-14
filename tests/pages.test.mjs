@@ -121,6 +121,7 @@ test('writeWidgetPages: the widgets part, its sections, menu front matter, examp
   assert.ok(!body.includes('](../../'));
   const index = fs.readFileSync(path.join(site, 'collection/index.md'), 'utf8');
   assert.match(index, /^---\ntitle: Service widgets\nparent: Widgets\nnav_order: 1\n/);
+  assert.match(index, /\nhas_toc: false\n/, 'no table of contents under the list: the table above is the same list');
   assert.match(index, /\| \[Example counter\]\(\.\.\/collection\/example-counter\.html\) \| `example-counter` \|/);
   assert.match(fs.readFileSync(path.join(site, 'header/index.md'), 'utf8'), /^---\n[\s\S]*permalink: \/header\//);
   const all = fs.readFileSync(path.join(site, 'README.md'), 'utf8');

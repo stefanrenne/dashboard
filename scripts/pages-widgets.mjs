@@ -179,7 +179,7 @@ function table(pages, prefix) {
 // section: other sites link there.
 function section(site, { folder, title, navOrder, intro, pages }) {
   writePage(path.join(site, folder, 'index.md'),
-    { title, parent: 'Widgets', nav_order: navOrder, has_children: true, permalink: `/${folder}/` },
+    { title, parent: 'Widgets', nav_order: navOrder, has_children: true, has_toc: false, permalink: `/${folder}/` },
     `# ${title}\n\n${intro}\n\n${table(pages, '../collection/')}`);
   for (const p of pages) {
     writePage(path.join(site, 'collection', `${p.id}.md`),
