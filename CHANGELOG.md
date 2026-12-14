@@ -4,8 +4,10 @@ All user-visible changes. The format follows [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-14
+
 ### Added
-- Widget API: `connection: docker` on an option gives a widget the connection of a docker.yaml
+- Widget API (API 2): `connection: docker` on an option gives a widget the connection of a docker.yaml
   server (by name, else the service's `server:`, else the only server), as `container:` uses
   it; it stays on the server. The widgets collection's `docker-logs` uses it, so it needs no
   `url` of its own.
