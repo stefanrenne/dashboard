@@ -48,6 +48,9 @@ The name is what `server:` refers to in `services.yaml`, and what config message
 - **One server**: services with `container:` use it; `server:` is optional.
   **Several servers**: give such services `server: <name>`. Discovered containers always
   carry the server they were found on.
+- **Widgets that read Docker** themselves, such as
+  [Docker logs](https://getdashboard.dev/widgets/collection/docker-logs.html), take the same
+  server: the service's `server:` (or the only one), or `server: <name>` in the widget.
 
 ## Discovery
 

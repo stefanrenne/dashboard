@@ -4,6 +4,12 @@ All user-visible changes. The format follows [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### Added
+- Widget API: `connection: docker` on an option gives a widget the connection of a docker.yaml
+  server (by name, else the service's `server:`, else the only server), as `container:` uses
+  it; it stays on the server. The widgets collection's `docker-logs` uses it, so it needs no
+  `url` of its own.
+
 ### Security
 - Wrong passwords behind a reverse proxy are counted per visitor, by the address in
   `X-Forwarded-For` (read from the right, from a private address or settings.yaml

@@ -15,6 +15,8 @@ export function checkSchema(schema) {
       problems.push(`options.${name}: an enum needs "values"`);
     } else if (def.discoverable !== undefined && typeof def.discoverable !== 'boolean') {
       problems.push(`options.${name}: discoverable must be true or false`);
+    } else if (def.connection !== undefined && (def.connection !== 'docker' || def.type !== 'string')) {
+      problems.push(`options.${name}: connection must be docker, on a string option (the name of a docker.yaml server)`);
     }
   }
   return problems;

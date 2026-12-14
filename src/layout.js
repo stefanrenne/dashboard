@@ -121,7 +121,34 @@ export function buildState({ config, registry, groups, extraErrors = [], extraWa
     return options;
   }
 
-  const addInstance = (id, requested, rawOptions, where) => {
+  // A docker.yaml server: the one named, else the only one. Used by container: and by widget
+  // options with `connection: docker`.
+  const dockerServer = (name) => config.docker.find((s) => s.name === name) ?? (config.docker.length === 1 ? config.docker[0] : null);
+  const dockerConnection = (server) => ({
+    name: server.name,
+    ...(server.url ? { url: server.url, ...(server.tls && Object.keys(server.tls).length ? { tls: server.tls } : {}) } : { socket: server.socket }),
+    ...(server.swarm ? { swarm: true } : {}),
+  });
+
+  /**
+   * Options declared with `connection: docker` (widget.yaml) get the connection of a docker.yaml
+   * server: the one the option names, else the service's `server:` (as for container:), else the
+   * only server. The connection can hold TLS keys, so it stays on the server.
+   */
+  const fillConnections = (manifestOptions, options, publicOptions, optionErrors, context) => {
+    for (const [name, def] of Object.entries(manifestOptions)) {
+      if (def.connection !== 'docker') continue;
+      delete publicOptions[name];
+      const named = options[name] !== undefined ? String(options[name]) : null;
+      const server = named !== null ? config.docker.find((s) => s.name === named) : dockerServer(context.server);
+      if (named !== null && !server) {
+        optionErrors.push(`${name}: "${named}" is not a server in docker.yaml`);
+        delete options[name];
+      } else if (server) options[name] = dockerConnection(server);
+    }
+  };
+
+  const addInstance = (id, requested, rawOptions, where, context = {}) => {
     const widget = registry.get(requested);
     const type = widget?.id ?? requested; // an alias (homepage's customapi) becomes the widget's id
     usedTypes.add(type);
@@ -150,6 +177,7 @@ export function buildState({ config, registry, groups, extraErrors = [], extraWa
         if (name in publicOptions) publicOptions[name] = url;
       }
     }
+    fillConnections(widget.manifest.options ?? {}, options, publicOptions, optionErrors, context);
     // widget.yaml `frames`: the origins of these (public) options are allowed in frame-src
     for (const name of widget.manifest.frames ?? []) {
       const origin = frameOrigin(publicOptions[name]);
@@ -175,6 +203,7 @@ export function buildState({ config, registry, groups, extraErrors = [], extraWa
     const secretValues = [...secrets];
     for (const [name, def] of Object.entries(widget.manifest.options)) {
       if (def.secret && options[name] !== undefined) secretValues.push(...stringsIn(options[name]));
+      else if (def.connection && options[name]?.tls) secretValues.push(...stringsIn(options[name].tls));
     }
     for (const [name, value] of Object.entries(options)) {
       if (!(name in widget.manifest.options)) secretValues.push(...stringsIn(value));
@@ -294,8 +323,7 @@ export function buildState({ config, registry, groups, extraErrors = [], extraWa
     if (service.siteMonitor) out.push({ kind: 'siteMonitor', ...addInstance(id('site'), CORE_WIDGETS.siteMonitor, { url: service.siteMonitor }, where) });
     if (service.ping) out.push({ kind: 'ping', ...addInstance(id('ping'), CORE_WIDGETS.ping, { host: service.ping }, where) });
     if (service.container) {
-      const server =
-        config.docker.find((s) => s.name === service.server) ?? (config.docker.length === 1 ? config.docker[0] : null);
+      const server = dockerServer(service.server);
       const conn = server?.url ? { url: server.url, ...tlsOptions(server.tls ?? {}) } : server?.socket ? { socket: server.socket } : {};
       if (server?.swarm) conn.swarm = true;
       out.push({ kind: 'container', ...addInstance(id('container'), CORE_WIDGETS.container, { container: service.container, ...conn }, where) });
@@ -426,7 +454,7 @@ export function buildState({ config, registry, groups, extraErrors = [], extraWa
         widgets: service.widgets.map((w, i) => {
           const at = { file: where.file, path: w.path ?? where.path, ...(where.discovered ? { discovered: true } : {}) };
           const { options, filter } = widgetFilter(w, service, statuses, { ...at, path: `${at.path}.filter` });
-          return { ...addInstance(stableId('w', group.name, service.name, String(i)), w.type, options, at), ...(filter ? { filter } : {}) };
+          return { ...addInstance(stableId('w', group.name, service.name, String(i)), w.type, options, at, { server: service.server }), ...(filter ? { filter } : {}) };
         }),
       };
       // which card an instance is on: a button's action refreshes the others on it (runtime.js)
