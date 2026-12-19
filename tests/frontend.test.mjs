@@ -134,15 +134,32 @@ test('a proxmoxNode label opens the VM\'s CPU and memory too, with its own widge
   const layout = structuredClone(LAYOUT);
   layout.groups[0].services[2].statuses.push({ kind: 'proxmox', instanceId: 's-9', type: 'proxmoxvm', options: {}, known: true, server: true, refreshMs: 15000 });
   layout.widgetTypes.proxmoxvm = { name: 'Proxmox VM', client: null, i18n: { status: 'Status', cpu: 'CPU', memory: 'Geheugen', running: 'actief' } };
-  const w = await page({ ...RESULTS, '/api/layout': layout, '/api/widgets/s-9': { ok: true, data: { status: 'up', statusText: 'running', blocks: [{ key: 'cpu', label: 'cpu', value: 4.5, unit: '%' }, { key: 'mem', label: 'memory', value: 2.1, unit: 'GB' }] } } });
+  const w = await page({ ...RESULTS, '/api/layout': layout, '/api/widgets/s-3': { ok: true, data: { status: 'up', latency: 4, blocks: [] } }, '/api/widgets/s-9': { ok: true, data: { status: 'up', statusText: 'running', blocks: [{ key: 'cpu', label: 'cpu', value: 4.5, unit: '%' }, { key: 'mem', label: 'memory', value: 2.1, unit: 'GB' }] } } });
   const radarr = w.document.querySelector('[data-service="svc-3"]');
   const tag = radarr.querySelectorAll('.tag')[1];
   assert.equal(tag.textContent, 'actief');
-  assert.equal(tag.title, 'VM-statistieken tonen');
+  assert.match(tag.title, /^VM-statistieken tonen\n/);
   tag.click();
-  assert.deepEqual([...radarr.querySelectorAll('.container-stats .block .l')].map((n) => n.textContent), ['CPU', 'Geheugen']);
+  assert.deepEqual([...radarr.querySelectorAll('.container-stats .block .l')].map((n) => n.textContent), ['CPU', 'Geheugen', 'Ping'], 'the ping of the combined label after them');
   assert.equal(tag.getAttribute('aria-expanded'), 'true');
   w.close();
+});
+
+test('a container with a siteMonitor shows one label: the worst of the two, every check in its title', async () => {
+  const w = await page(RESULTS);
+  const router = w.document.querySelector('[data-service="svc-1"]');
+  const visible = () => [...router.querySelectorAll('.tag')].filter((t) => t.style.display !== 'none');
+  assert.deepEqual(visible().map((t) => t.textContent), ['healthy'], 'both up: the container state');
+  assert.equal(router.style.getPropertyValue('--tag-count'), '1');
+  assert.equal(visible()[0].tagName, 'BUTTON', 'still opens the container stats');
+  assert.match(visible()[0].title, /78 ms/);
+  assert.match(visible()[0].title, /healthy/);
+  w.close();
+
+  const down = await page({ ...RESULTS, '/api/widgets/s-1': { ok: true, data: { status: 'down', blocks: [] } } });
+  const tags = [...down.document.querySelectorAll('[data-service="svc-1"] .tag')].filter((t) => t.style.display !== 'none');
+  assert.deepEqual(tags.map((t) => [t.textContent, t.classList.contains('down')]), [['Offline', true]], 'the site is down: so is the card');
+  down.close();
 });
 
 test('clicking a container label shows the container stats above the widgets, without the state', async () => {
@@ -151,7 +168,7 @@ test('clicking a container label shows the container stats above the widgets, wi
   const router = w.document.querySelector('[data-service="svc-1"]');
   const tag = router.querySelectorAll('.tag')[1];
   tag.click();
-  assert.deepEqual([...router.querySelectorAll('.container-stats .block .v')].map((n) => n.textContent), ['3%', '55,5 MB'], 'no state block: the label shows it');
+  assert.deepEqual([...router.querySelectorAll('.container-stats .block')].map((n) => [n.querySelector('.v').textContent, n.querySelector('.l').textContent]), [['3%', 'CPU'], ['55,5 MB', 'rx'], ['78 ms', 'Website']], 'no state block: the label shows it; the siteMonitor of the combined label after them');
   const widgets = [...router.querySelectorAll(':scope > .widget')];
   assert.ok(widgets.length > 1 && widgets[0].classList.contains('container-stats'), 'above the service widget, as in homepage');
   tag.click();

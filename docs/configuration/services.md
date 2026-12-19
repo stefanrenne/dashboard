@@ -105,7 +105,11 @@ blockHighlights:
 
 Every check that is set gets its own label in the card's top-right corner, as in homepage:
 the response time (or "down") for `siteMonitor` and `ping`, the container state for `container`.
-Click a container label to see the container's CPU and memory. `ping` also accepts a URL
+A card with a container (`container`, `app` or `proxmoxNode`) and a `siteMonitor` or `ping`
+shows one label: the container state while every check is fine, otherwise the worst check
+("down" when the site does not answer), so "healthy" means the container runs and the site
+answers. Its tooltip lists every check. Click a container label to see the container's CPU and memory,
+and the response time of the `siteMonitor` or `ping` after them. `ping` also accepts a URL
 (`ping: http://192.168.1.2`).
 
 Icons: a dashboard-icons name, an `mdi-`, `si-` or `sh-` icon, a file in `config/icons` or a URL;

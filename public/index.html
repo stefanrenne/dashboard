@@ -413,7 +413,7 @@ const I18N = {
     up: 'Online', down: 'Offline', warn: 'Degraded', unknown: 'Unknown', tagUp: 'Up', tagDown: 'Down',
     apiError: 'API Error Information', unknownWidget: 'Unknown widget type', discovered: 'discovered from',
     offline: 'Server unreachable, retrying…', clientFailed: 'Could not load the widget code',
-    containerStats: 'Show container stats', vmStats: 'Show VM stats', podStats: 'Show pod stats', refresh: 'Refresh', running: '{name}: running…', runOk: '{name}: done', runFailed: '{name} failed: {reason}', exitCode: 'Exit code {code}', noOutput: 'No output', copyOutput: 'Copy output', copied: 'Copied', copyFailed: 'Could not copy', actionBusy: 'it is still running', pwTitle: 'Authentication for {name}', pwPasskey: 'Use a passkey', pwPasskeyFailed: 'The passkey did not work: {error}', pwOr: 'Or the admin password', pwLabel: 'Admin password', pwSubmit: 'Run', pwCancel: 'Cancel', pwWrong: 'Wrong password', pwWait: 'Too many tries; wait {seconds} s', lockActions: 'Lock actions', logout: 'Log out', settings: 'Settings', close: 'Close', attention: 'Needs attention', problem: 'Problem', playing: 'Playing', paused: 'Paused',
+    checkSite: 'Website', checkPing: 'Ping', containerStats: 'Show container stats', vmStats: 'Show VM stats', podStats: 'Show pod stats', refresh: 'Refresh', running: '{name}: running…', runOk: '{name}: done', runFailed: '{name} failed: {reason}', exitCode: 'Exit code {code}', noOutput: 'No output', copyOutput: 'Copy output', copied: 'Copied', copyFailed: 'Could not copy', actionBusy: 'it is still running', pwTitle: 'Authentication for {name}', pwPasskey: 'Use a passkey', pwPasskeyFailed: 'The passkey did not work: {error}', pwOr: 'Or the admin password', pwLabel: 'Admin password', pwSubmit: 'Run', pwCancel: 'Cancel', pwWrong: 'Wrong password', pwWait: 'Too many tries; wait {seconds} s', lockActions: 'Lock actions', logout: 'Log out', settings: 'Settings', close: 'Close', attention: 'Needs attention', problem: 'Problem', playing: 'Playing', paused: 'Paused',
     filteredCount: '{count} hidden', filteredShow: 'Show the cards a filter hides',
     appearanceLight: "Light appearance",
     appearanceAuto: "Follow system appearance",
@@ -437,7 +437,7 @@ const I18N = {
     up: 'Online', down: 'Offline', warn: 'Verstoord', unknown: 'Onbekend', tagUp: 'Online', tagDown: 'Offline',
     apiError: 'API-foutinformatie', unknownWidget: 'Onbekend widgettype', discovered: 'gevonden via',
     offline: 'Server onbereikbaar, opnieuw proberen…', clientFailed: 'De widgetcode kon niet geladen worden',
-    containerStats: 'Containerstatistieken tonen', vmStats: 'VM-statistieken tonen', podStats: 'Podstatistieken tonen', refresh: 'Vernieuwen', running: '{name}: bezig…', runOk: '{name}: klaar', runFailed: '{name} mislukt: {reason}', exitCode: 'Exitcode {code}', noOutput: 'Geen uitvoer', copyOutput: 'Uitvoer kopiëren', copied: 'Gekopieerd', copyFailed: 'Kopiëren mislukt', actionBusy: 'het draait nog', pwTitle: 'Authenticatie voor {name}', pwPasskey: 'Passkey gebruiken', pwPasskeyFailed: 'De passkey werkte niet: {error}', pwOr: 'Of het admin wachtwoord', pwLabel: 'Admin wachtwoord', pwSubmit: 'Uitvoeren', pwCancel: 'Annuleren', pwWrong: 'Onjuist wachtwoord', pwWait: 'Te veel pogingen; wacht {seconds} s', lockActions: 'Acties vergrendelen', logout: 'Uitloggen', settings: 'Instellingen', close: 'Sluiten', attention: 'Vraagt aandacht', problem: 'Probleem', playing: 'Speelt af', paused: 'Gepauzeerd',
+    checkSite: 'Website', checkPing: 'Ping', containerStats: 'Containerstatistieken tonen', vmStats: 'VM-statistieken tonen', podStats: 'Podstatistieken tonen', refresh: 'Vernieuwen', running: '{name}: bezig…', runOk: '{name}: klaar', runFailed: '{name} mislukt: {reason}', exitCode: 'Exitcode {code}', noOutput: 'Geen uitvoer', copyOutput: 'Uitvoer kopiëren', copied: 'Gekopieerd', copyFailed: 'Kopiëren mislukt', actionBusy: 'het draait nog', pwTitle: 'Authenticatie voor {name}', pwPasskey: 'Passkey gebruiken', pwPasskeyFailed: 'De passkey werkte niet: {error}', pwOr: 'Of het admin wachtwoord', pwLabel: 'Admin wachtwoord', pwSubmit: 'Uitvoeren', pwCancel: 'Annuleren', pwWrong: 'Onjuist wachtwoord', pwWait: 'Te veel pogingen; wacht {seconds} s', lockActions: 'Acties vergrendelen', logout: 'Uitloggen', settings: 'Instellingen', close: 'Sluiten', attention: 'Vraagt aandacht', problem: 'Probleem', playing: 'Speelt af', paused: 'Gepauzeerd',
     filteredCount: '{count} verborgen', filteredShow: 'Kaarten tonen die een filter verbergt',
     appearanceLight: "Licht uiterlijk",
     appearanceAuto: "Uiterlijk van het systeem volgen",
@@ -1116,6 +1116,9 @@ function stopPolling() {
   pollers.length = 0;
 }
 
+// container (docker), proxmox (proxmoxvm) and pods (kubernetes-pods) labels open CPU and memory on a click
+const CONTAINER_KINDS = ['container', 'proxmox', 'pods'];
+
 /**
  * A status label in the top-right corner of a card, like homepage: "78 ms" or "down" for
  * HTTP and ping checks, the container state ("healthy", "running") for Docker. Clicking a
@@ -1124,9 +1127,8 @@ function stopPolling() {
  * (settings or service): none shows the response time or container state, `dot` a coloured
  * dot, `basic` UP or DOWN for checks.
  */
-function statusTag(status, card, style, showStats, onResult) {
-  // container (docker), proxmox (proxmoxvm) and pods (kubernetes-pods) labels open CPU and memory on a click
-  const isContainer = ['container', 'proxmox', 'pods'].includes(status.kind);
+function statusTag(status, card, style, showStats, onResult, extra = null) {
+  const isContainer = CONTAINER_KINDS.includes(status.kind);
   // until the first result: a small spinner (static under Reduce Motion)
   const tag = el(isContainer ? 'button' : 'div', { class: 'tag pending', type: isContainer ? 'button' : null, 'aria-label': translate('loading') },
     el('span', { class: 'tag-spinner', 'aria-hidden': 'true' }));
@@ -1145,7 +1147,7 @@ function statusTag(status, card, style, showStats, onResult) {
     const open = () => {
       stats = el('div', { class: 'widget container-stats' });
       card.insertBefore(stats, card.querySelector(':scope > .widget'));
-      renderResult(stats, { type: status.type }, withoutState(last), card.dataset.name);
+      renderResult(stats, { type: status.type }, withExtra(withoutState(last), extra), card.dataset.name);
       tag.setAttribute('aria-expanded', 'true');
     };
     tag.addEventListener('click', (e) => {
@@ -1157,6 +1159,7 @@ function statusTag(status, card, style, showStats, onResult) {
     // showStats (settings or service): the stats are open from the start
     if (showStats) queueMicrotask(open);
   }
+  tag.redrawStats = () => { if (stats) renderResult(stats, { type: status.type }, withExtra(withoutState(last), extra), card.dataset.name); };
   poll(status, (result) => {
     last = result;
     const t = widgetT(status.type);
@@ -1172,10 +1175,74 @@ function statusTag(status, card, style, showStats, onResult) {
     else tag.textContent = text;
     tag.setAttribute('aria-label', `${translate(s)}: ${text}`);
     if (!isContainer) tag.title = result.ok ? translate(s) : result.error;
-    if (stats) renderResult(stats, { type: status.type }, withoutState(result), card.dataset.name);
+    if (stats) tag.redrawStats();
     if (onResult) onResult(result);
   }, tag);
   return tag;
+}
+
+/**
+ * One label for a card with a container (or VM, pods) and a siteMonitor or ping, so "healthy"
+ * means both. The container label stays, with the look of the
+ * worst check: down before warn before unknown before up; on a tie its own. The other labels
+ * keep polling, hidden, so filters still read them; the title names every check.
+ */
+function combinedTag(statuses) {
+  const main = Math.max(0, statuses.findIndex((s) => CONTAINER_KINDS.includes(s.kind)));
+  const rank = (r) => (!r ? -1 : !r.ok ? 3 : ({ down: 3, warn: 2, up: 0 })[r.data?.status] ?? 1);
+  const results = [];
+  let tags = [];
+  let own = null; // the main label as its own check last drew it
+  let hint = ''; // the main label's own title (a container label: "show the stats")
+  let redraw = null; // the main label's open stats, drawn again when another check answers
+  const look = (tag) => ({ className: tag.className, nodes: [...tag.childNodes].map((n) => n.cloneNode(true)), label: tag.getAttribute('aria-label'), title: tag.title });
+  return {
+    /** The other checks as blocks, for the main label's stats: "78 ms", or down. */
+    extra() {
+      return statuses.flatMap((s, j) => {
+        const r = results[j];
+        if (j === main || !r) return [];
+        const label = s.kind === 'siteMonitor' ? 'checkSite' : 'checkPing';
+        const st = r.ok ? r.data?.status : 'down';
+        const value = st === 'down' ? translate('tagDown') : typeof r.data?.latency === 'number' ? `${Math.round(r.data.latency)} ms` : translate(st || 'unknown');
+        return [{ key: s.kind, label, value, ...(st === 'down' ? { status: 'error' } : st === 'warn' ? { status: 'warn' } : {}) }];
+      });
+    },
+    show(list) {
+      tags = list;
+      redraw = () => list[main].redrawStats?.();
+      hint = list[main].title;
+      list.forEach((tag, i) => {
+        if (i === main) return;
+        tag.style.display = 'none';
+        tag.setAttribute('aria-hidden', 'true');
+      });
+      return list;
+    },
+    update(i, result) {
+      results[i] = result;
+      const tag = tags[main];
+      if (i === main) own = look(tag);
+      else redraw?.();
+      let worst = main;
+      results.forEach((r, j) => { if (rank(r) > rank(results[worst])) worst = j; });
+      const from = worst === main ? own : look(tags[worst]);
+      if (!from) return; // the main check has not answered yet: its spinner stays
+      const isButton = tag.tagName === 'BUTTON';
+      tag.className = from.className;
+      tag.replaceChildren(...from.nodes);
+      if (from.label) tag.setAttribute('aria-label', from.label);
+      const lines = statuses.map((s, j) => results[j] && (j === main ? own?.label : tags[j].getAttribute('aria-label'))).filter(Boolean);
+      tag.title = [...(isButton && hint ? [hint] : []), ...lines].join('\n');
+    },
+  };
+}
+
+/** A result with blocks added after its own: the other checks of a combined label. */
+function withExtra(result, extra) {
+  const more = extra?.() ?? [];
+  if (!more.length || !result?.ok) return result;
+  return { ...result, data: { ...result.data, blocks: [...(result.data.blocks ?? []), ...more] } };
 }
 
 /** A status widget's result without its state block, for the stats under a label that shows it. */
@@ -1302,9 +1369,15 @@ function renderService(service) {
     applyFilter(card, service, results, boxes);
   } : null;
   if (service.filter) card.classList.add('filtered'); // until the widgets it reads have answered
+  // a container (or VM, pods) with a siteMonitor or ping: one label for all of them
+  const combined = service.statuses.length > 1 && service.statuses.some((s) => CONTAINER_KINDS.includes(s.kind)) ? combinedTag(service.statuses) : null;
   if (service.statuses.length) {
-    const tags = service.statuses.map((s, j) => statusTag(s, card, service.statusStyle, service.showStats, filterResult(service.widgets.length + j)));
-    card.append(el('div', { class: 'tags' }, ...tags));
+    const tags = service.statuses.map((s, j) => {
+      const filtered = filterResult(service.widgets.length + j);
+      const onResult = combined || filtered ? (result) => { filtered?.(result); combined?.update(j, result); } : null;
+      return statusTag(s, card, service.statusStyle, service.showStats, onResult, combined?.extra);
+    });
+    card.append(el('div', { class: 'tags' }, ...(combined ? combined.show(tags) : tags)));
   }
   service.widgets.forEach((w, i) => {
     boxes[i] = mountWidget(w, null, service.name, filterResult(i));
@@ -1313,7 +1386,7 @@ function renderService(service) {
   });
   // once the card is on the page: widgets without a server.js never answer, so evaluate now
   if (filters) queueMicrotask(() => applyFilter(card, service, results, boxes));
-  card.style.setProperty('--tag-count', String(service.statuses.length));
+  card.style.setProperty('--tag-count', String(combined ? 1 : service.statuses.length));
   cardInstances.set(card, [...service.widgets, ...service.statuses].filter((w) => w.server).map((w) => w.instanceId));
   return card;
 }

@@ -4,6 +4,12 @@ All user-visible changes. The format follows [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### Changed
+- A card with a container (or a Proxmox VM, Kubernetes pods) and a `siteMonitor` or `ping` shows
+  one status label instead of two: the container state while every check is fine, otherwise the
+  worst one ("down" when the site does not answer). Its tooltip lists every check, and a click
+  shows the response time of the `siteMonitor` or `ping` after the container's CPU and memory.
+
 ## [0.29.0] - 2026-12-14
 
 ### Added
