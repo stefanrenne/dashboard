@@ -4,6 +4,11 @@ All user-visible changes. The format follows [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### Fixed
+- An empty value under settings.yaml `providers` (a placeholder such as `key: ""`) no longer
+  keeps every text option from the page: buttons lost their text. Values shorter than three
+  characters are no secrets, as error messages already treated them.
+
 ### Changed
 - A card with a container (or a Proxmox VM, Kubernetes pods) and a `siteMonitor` or `ping` shows
   one status label instead of two: the container state while every check is fine, otherwise the

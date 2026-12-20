@@ -65,6 +65,13 @@ test('options: defaults, coercion, required and public/secret split', () => {
   assert.deepEqual(validateOptions(schema, {}).errors, ['url: required']);
 });
 
+test('options: an empty or very short secret (a provider placeholder) does not make every option secret', () => {
+  const schema = { text: { type: 'string' }, key: { type: 'string', secret: true } };
+  const out = validateOptions(schema, { text: 'Search missing', key: '' }, new Set(['', 'no', 'real-secret']));
+  assert.deepEqual(out.publicOptions, { text: 'Search missing' });
+  assert.deepEqual(validateOptions(schema, { text: 'has real-secret in it' }, new Set(['', 'real-secret'])).publicOptions, {}, 'a real secret is still kept back');
+});
+
 async function runtimeWith(serverJs, { timeoutMs = 1000, refresh = '10s', options = {}, secretValues = [], manifest = {}, fields, log = silentLog } = {}) {
   const dir = writeWidget(tmpDir(), { ...base, id: 'w', refresh, ...manifest }, { 'server.js': serverJs });
   const widget = await loadWidget(dir);

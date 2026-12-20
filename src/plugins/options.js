@@ -1,6 +1,6 @@
 // Validation of widget options against the `options:` schema in widget.yaml.
 
-import { isPlainObject } from '../util.js';
+import { isPlainObject, isSecretValue } from '../util.js';
 
 const OPTION_TYPES = ['string', 'url', 'number', 'boolean', 'list', 'object', 'enum', 'icon'];
 
@@ -94,6 +94,7 @@ export function validateOptions(schema = {}, raw = {}, secrets = new Set()) {
 function containsSecret(value, secrets) {
   if (secrets.size === 0) return false;
   const text = JSON.stringify(value);
-  for (const s of secrets) if (text.includes(s)) return true;
+  // a short secret (an empty provider placeholder, "no") would make every option secret, as scrub skips it
+  for (const s of secrets) if (isSecretValue(s) && text.includes(s)) return true;
   return false;
 }
