@@ -98,6 +98,8 @@ export function widgetPage(dir, source, image = null) {
   readme = movedLinks(readme);
 
   const id = manifest.id;
+  // the widget's own images (setup screenshots) in its docs/ folder are served next to its page
+  readme = readme.replace(/\]\((?:\.\/)?docs\//g, `](${id}/`);
   const where = `[Widget collection](${COLLECTION}) ${source.tag} · [source](${COLLECTION}/tree/${source.tag}/widgets/${id})`;
   const also = (manifest.aliases ?? []).map((a) => ` (or \`${a}\`)`).join('');
   const info = `\`type: ${id}\`${also} · version ${manifest.version} · widget API ${manifest.apiVersion} · ${where}\n{: .fs-3 .text-grey-dk-000 }\n` +
@@ -187,6 +189,18 @@ function section(site, { folder, title, navOrder, intro, pages }) {
   }
 }
 
+const DOC_IMAGE = /\.(png|jpe?g|webp|gif|svg)$/i;
+
+/** A widget's docs/ images (its setup screenshots) to <site>/collection/<id>/, where its page links them. */
+function copyDocImages(dir, to) {
+  const from = path.join(dir, 'docs');
+  if (!fs.existsSync(from)) return;
+  for (const f of fs.readdirSync(from).filter((f) => DOC_IMAGE.test(f))) {
+    fs.mkdirSync(to, { recursive: true });
+    fs.copyFileSync(path.join(from, f), path.join(to, f));
+  }
+}
+
 /**
  * The widget pages, their two sections and the list on the part's home page (`README.md` of the
  * staged part, when there). `<site>/collection/images/<id>.png` is a widget's image.
@@ -195,6 +209,7 @@ export function writeWidgetPages({ site, collectionDir, collectionTag }) {
   const images = path.join(site, 'collection', 'images');
   const all = widgetFolders(path.join(collectionDir, 'widgets')).map((d) => {
     const id = path.basename(d);
+    copyDocImages(d, path.join(site, 'collection', id));
     const image = fs.existsSync(path.join(images, `${id}.png`)) ? `images/${id}.png` : null;
     return widgetPage(d, { kind: 'collection', tag: collectionTag }, image);
   });

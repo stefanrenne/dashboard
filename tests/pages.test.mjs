@@ -101,7 +101,10 @@ test('writeWidgetPages: the widgets part, its sections, menu front matter, examp
   const site = tmpDir('hd-site-');
   const collection = tmpDir('hd-collection-');
   fs.cpSync(path.resolve('examples/widget-template'), path.join(collection, 'widgets', 'example-counter'), { recursive: true });
-  fs.writeFileSync(path.join(collection, 'widgets', 'example-counter', 'README.md'), '# Example counter\n\nIntro, see [Services](../../configuration/services.html).\n\n## Example\n\n```yaml\nkey: "{{DASHBOARD_VAR_KEY}}"\n```\n');
+  fs.writeFileSync(path.join(collection, 'widgets', 'example-counter', 'README.md'), '# Example counter\n\nIntro, see [Services](../../configuration/services.html).\n\n![Where the key is](docs/key.png)\n\n## Example\n\n```yaml\nkey: "{{DASHBOARD_VAR_KEY}}"\n```\n');
+  fs.mkdirSync(path.join(collection, 'widgets', 'example-counter', 'docs'));
+  fs.writeFileSync(path.join(collection, 'widgets', 'example-counter', 'docs', 'key.png'), 'png');
+  fs.writeFileSync(path.join(collection, 'widgets', 'example-counter', 'docs', 'notes.txt'), 'not an image');
 
   fs.mkdirSync(path.join(site, 'collection', 'images'), { recursive: true });
   fs.writeFileSync(path.join(site, 'collection', 'images', 'example-counter.png'), '');
@@ -113,6 +116,9 @@ test('writeWidgetPages: the widgets part, its sections, menu front matter, examp
   const [, front, body] = page.split(/^---$/m);
   assert.deepEqual(YAML.parse(front), { title: 'Example counter', parent: 'Service widgets', grand_parent: 'Widgets', permalink: '/collection/example-counter.html' }, 'under /widgets/ once served');
   assert.ok(body.includes('](images/example-counter.png)'));
+  assert.ok(body.includes('![Where the key is](example-counter/key.png)'), 'a setup screenshot is linked next to the page');
+  assert.equal(fs.readFileSync(path.join(site, 'collection/example-counter/key.png'), 'utf8'), 'png');
+  assert.ok(!fs.existsSync(path.join(site, 'collection/example-counter/notes.txt')), 'only images');
   assert.match(body, /^\n\{% raw %\}\n/);
   assert.ok(body.includes('"{{DASHBOARD_VAR_KEY}}"'));
   assert.ok(body.includes('**Secret**: stays on the server.'));

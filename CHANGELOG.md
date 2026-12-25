@@ -4,6 +4,10 @@ All user-visible changes. The format follows [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### Added
+- Docs site: a widget's own images (setup screenshots) in `widgets/<id>/docs/` of a widget package
+  are published next to its page; the README links them as `![...](docs/<file>.png)`.
+
 ### Fixed
 - An empty value under settings.yaml `providers` (a placeholder such as `key: ""`) no longer
   keeps every text option from the page: buttons lost their text. Values shorter than three
