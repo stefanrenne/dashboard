@@ -264,6 +264,55 @@ test('service_group and service_name pull another service\'s widget options in, 
   }
 });
 
+test('an entry of a services: true list finds its service by type or by service_name alone', async () => {
+  const dir = tmpDir('hd-bytype-');
+  writeWidget(dir, { id: 'agenda', name: 'Agenda', version: '1.0.0', apiVersion: 2, options: { integrations: { type: 'list', secret: true, services: true }, other: { type: 'list', secret: true } } },
+    { 'server.js': 'export default { fetch: (ctx) => ({ blocks: [{ label: "n", value: JSON.stringify([ctx.options.integrations, ctx.options.other]) }] }) };' });
+  const t = await startApp({
+    'settings.yaml': `plugins:\n  - path: ${dir}\n`,
+    'services.yaml': `
+- Media:
+    - Sonarr:
+        href: https://sonarr.example.com
+        widget: { type: custom-api, url: "http://sonarr.lan", headers: { x-api-key: "{{DASHBOARD_VAR_SONARR_KEY}}" }, mappings: [] }
+    - Radarr:
+        widget: { type: ping, host: radarr.lan }
+    - Radarr 4K:
+        widget: { type: ping, host: radarr4k.lan }
+- Home:
+    - Calendar:
+        widget:
+          type: agenda
+          integrations:
+            - { type: custom-api, color: teal }
+            - { type: ping }
+            - { type: ping, service_name: Radarr 4K }
+            - { type: ical, url: "https://example.com/cal.ics" }
+            - { type: http-status }
+          other:
+            - { type: custom-api }
+`,
+  }, { DASHBOARD_VAR_SONARR_KEY: 'sonarr-secret-key' });
+  try {
+    const raw = await t.get('/api/layout').then((r) => r.text());
+    assert.equal(raw.includes('sonarr-secret-key'), false);
+    const cal = t.app.layout.groups[1].services[0].widgets[0];
+    const data = await t.json(`/api/widgets/${cal.instanceId}`);
+    const [[sonarr, ping, ping4k, ical, none], [other]] = JSON.parse(data.data.blocks[0].value);
+    assert.deepEqual([sonarr.url, sonarr.headers['x-api-key'], sonarr.href, sonarr.color], ['http://sonarr.lan', 'sonarr-secret-key', 'https://sonarr.example.com', 'teal']);
+    assert.deepEqual(ping, { type: 'ping' }, 'two services have a ping widget');
+    assert.equal(ping4k.host, 'radarr4k.lan');
+    assert.deepEqual(ical, { type: 'ical', url: 'https://example.com/cal.ics' });
+    assert.deepEqual(none, { type: 'http-status' });
+    assert.deepEqual(other, { type: 'custom-api' }, 'only a list declared services: true');
+    const msgs = t.app.layout.messages.errors.map((e) => e.message).join('\n');
+    assert.match(msgs, /several services with a ping widget \(Media › Radarr, Media › Radarr 4K\): add service_name/);
+    assert.match(msgs, /no service with a http-status widget on this dashboard/);
+  } finally {
+    await t.close();
+  }
+});
+
 test('provider: on an entry of a list option fills the keys it leaves out, on the server only', async () => {
   const dir = tmpDir('hd-item-provider-');
   writeWidget(dir, { id: 'agenda', name: 'Agenda', version: '1.0.0', apiVersion: 2, options: { integrations: { type: 'list', secret: true } } },

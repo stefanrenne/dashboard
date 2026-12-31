@@ -5,6 +5,9 @@ All user-visible changes. The format follows [Keep a Changelog](https://keepacha
 ## [Unreleased]
 
 ### Added
+- A calendar integration of a service on the dashboard needs only its type: `- type: sonarr`
+  takes the one service with a sonarr widget (widget.yaml `services: true` on the list option).
+  `service_name` alone picks one of several; the service's `href` comes along for links.
 - `provider: <name>` on an entry of a list option, such as a calendar integration
   (`- type: icloud` with `provider: icloud`): the provider fills the keys the entry leaves out,
   on the server only.

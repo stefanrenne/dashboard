@@ -59,35 +59,61 @@ export function buildState({ config, registry, groups, extraErrors = [], extraWa
    * homepage's references to another service's widget (the calendar's integrations):
    * an object with `service_group` and `service_name` gets that widget's options (url, key, ...)
    * under its own keys, on the server only. With a `type`, the service's widget of that type.
+   * `service_name` alone names a service in any group, if one has that name. An entry of a list
+   * option declared `services: true` with a widget `type` and nothing else to reach it by (no
+   * `url`, `service_name` or `provider`) takes the one service on the dashboard with a widget
+   * of that type. The service's `href` comes along, as `href`, for links.
    */
+  const services = [];
   const servicesByName = new Map();
   const collect = (list) => {
     for (const g of list) {
-      for (const s of g.services ?? []) servicesByName.set(`${g.name}\u0000${s.name}`, s);
+      for (const s of g.services ?? []) {
+        services.push({ group: g.name, service: s });
+        servicesByName.set(`${g.name}\u0000${s.name}`, s);
+      }
       collect(g.groups ?? []);
     }
   };
   collect(groups);
-  function withReferences(value, where, depth = 0, inList = false) {
+  const widgetId = (t) => registry.get(t)?.id ?? t;
+  const borrowed = (service, widget, out) => ({ ...widget.options, ...(service.href ? { href: service.href } : {}), ...out });
+  function withReferences(value, where, depth = 0, inList = false, manifestOptions = null, byType = false) {
     if (depth > 3) return value;
-    if (Array.isArray(value)) return value.map((v) => withReferences(v, where, depth + 1, true));
+    if (Array.isArray(value)) return value.map((v) => withReferences(v, where, depth + 1, true, null, byType));
     if (!isPlainObject(value)) return value;
-    let out = Object.fromEntries(Object.entries(value).map(([k, v]) => [k, withReferences(v, where, depth + 1)]));
+    let out = Object.fromEntries(Object.entries(value).map(([k, v]) => [k, withReferences(v, where, depth + 1, false, null, depth === 0 && manifestOptions?.[k]?.services === true)]));
+    out = withService(out, where, inList && byType);
     if (inList && out.provider !== undefined) out = withItemProvider(out, where);
-    if (out.service_group === undefined || out.service_name === undefined) return out;
+    return out;
+  }
+  function withService(out, where, byType) {
+    const named = out.service_name !== undefined;
+    const typed = byType && !named && out.url === undefined && out.provider === undefined && typeof out.type === 'string' && registry.has(out.type);
+    if (!named && !typed) return out;
     // a label could borrow a configured widget's key and point the url elsewhere
     if (where.discovered) {
-      errors.push({ ...where, message: `service_group/service_name: not taken from a discovered service; set this widget in services.yaml` });
+      if (named) errors.push({ ...where, message: `service_group/service_name: not taken from a discovered service; set this widget in services.yaml` });
       return out;
     }
-    const service = servicesByName.get(`${out.service_group}\u0000${out.service_name}`);
-    const id = (t) => registry.get(t)?.id ?? t;
-    const widget = service?.widgets.find((w) => !out.type || id(w.type) === id(out.type));
-    if (!widget) {
+    const ofType = (s) => s.widgets.find((w) => !out.type || widgetId(w.type) === widgetId(out.type));
+    if (out.service_group !== undefined && named) {
+      const service = servicesByName.get(`${out.service_group}\u0000${out.service_name}`);
+      const widget = service && ofType(service);
+      if (widget) return borrowed(service, widget, out);
       errors.push({ ...where, message: `no ${out.type ? `${out.type} widget on ` : ''}service "${out.service_name}" in group "${out.service_group}"` });
       return out;
     }
-    return { ...widget.options, ...out };
+    const found = services.filter(({ service }) => (!named || service.name === String(out.service_name)) && ofType(service));
+    if (found.length === 1) return borrowed(found[0].service, ofType(found[0].service), out);
+    const what = named ? `service "${out.service_name}"${out.type ? ` with a ${out.type} widget` : ''}` : `service with a ${out.type} widget`;
+    errors.push({
+      ...where,
+      message: found.length
+        ? `several ${named ? `services "${out.service_name}"` : `services with a ${out.type} widget`} (${found.map((f) => `${f.group} › ${f.service.name}`).join(', ')}): add ${named ? 'service_group' : 'service_name'}`
+        : `no ${what} on this dashboard`,
+    });
+    return out;
   }
 
   /**
@@ -131,7 +157,7 @@ export function buildState({ config, registry, groups, extraErrors = [], extraWa
     return kube;
   };
   function withConnection(type, rawOptions, where) {
-    const options = withReferences(rawOptions, where);
+    const options = withReferences(rawOptions, where, 0, false, registry.get(type)?.manifest.options);
     if (options.url) return options;
     if (type === CORE_WIDGETS.proxmox && options.node) return { ...proxmoxFor(options.node), ...options };
     if ((type === 'kubernetes' || type === CORE_WIDGETS.pods) && config.kubernetes?.mode === 'default') {
