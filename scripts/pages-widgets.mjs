@@ -1,7 +1,8 @@
 // Writes one documentation page per widget into the staged widgets part of the Pages site (see
 // scripts/pages.sh, DOCS_PART=widgets; it is served under /widgets/): the widget's README.md
 // (intro, fields, example) with its version, source, an example image (made by
-// scripts/widget-images.mjs, when there is one) and an options table taken from widget.yaml.
+// scripts/widget-images.mjs, when there is one, and one per docsImages entry) and an options
+// table taken from widget.yaml, with a table of a list option's item keys (its `items:`).
 // Widgets are split, as in homepage, into service widgets and header widgets (those whose
 // example is a widgets.yaml entry), and all of them are listed on the part's home page. Links to
 // the dashboard's docs are absolute (/configuration/...): they go to its latest version.
@@ -10,7 +11,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import YAML from 'yaml';
-import { exampleEntry } from './widget-images.mjs';
+import { docsImages, exampleEntry } from './widget-images.mjs';
 
 const COLLECTION = 'https://github.com/stefanrenne/dashboard-widgets';
 
@@ -75,6 +76,41 @@ function attributesTable(rows) {
   return lines.join('\n') + '\n';
 }
 
+/**
+ * The keys of a list option's items (`items:` under the option in widget.yaml, for the docs only),
+ * with their line comments: { option: rows } for every option that has them.
+ */
+export function itemRows(yamlText) {
+  const manifest = YAML.parse(yamlText);
+  const comments = {};
+  let inOptions = false;
+  let option = null;
+  let inItems = false;
+  for (const line of yamlText.split('\n')) {
+    if (/^\S/.test(line)) { inOptions = line.startsWith('options:'); option = null; inItems = false; continue; }
+    if (!inOptions) continue;
+    const top = /^ {2}(\w+):/.exec(line);
+    if (top) { option = top[1]; inItems = false; continue; }
+    if (/^ {4}items:/.test(line)) { inItems = true; continue; }
+    if (/^ {4}\w/.test(line)) { inItems = false; continue; }
+    const m = inItems && option && /^ {6}(\w+):.*?#\s*(.+)$/.exec(line);
+    if (m) (comments[option] ??= {})[m[1]] = m[2].trim().replace(/^\w/, (c) => c.toUpperCase());
+  }
+  const out = {};
+  for (const [name, def] of Object.entries(manifest.options ?? {})) {
+    if (def?.type !== 'list' || !def.items || typeof def.items !== 'object') continue;
+    out[name] = Object.entries(def.items).map(([key, d]) => ({
+      name: key,
+      type: d?.type === 'enum' ? d.values.join(' / ') : d?.type ?? '',
+      required: d?.required === true,
+      default: d?.default,
+      secret: d?.secret === true,
+      description: comments[name]?.[key] ?? '',
+    }));
+  }
+  return out;
+}
+
 function optionsTable(rows) {
   if (rows.length === 0) return 'This widget has no options.\n';
   const lines = ['| Option | Type | Required | Default | Description |', '|---|---|---|---|---|'];
@@ -89,7 +125,7 @@ function optionsTable(rows) {
  * The page for one widget folder of the collection at `source.tag`.
  * Returns { id, name, description, markdown } (markdown without front matter).
  */
-export function widgetPage(dir, source, image = null) {
+export function widgetPage(dir, source, image = null, more = []) {
   const yamlText = fs.readFileSync(path.join(dir, 'widget.yaml'), 'utf8');
   const manifest = YAML.parse(yamlText);
   const readmeFile = path.join(dir, 'README.md');
@@ -103,7 +139,12 @@ export function widgetPage(dir, source, image = null) {
   const where = `[Widget collection](${COLLECTION}) ${source.tag} · [source](${COLLECTION}/tree/${source.tag}/widgets/${id})`;
   const also = (manifest.aliases ?? []).map((a) => ` (or \`${a}\`)`).join('');
   const info = `\`type: ${id}\`${also} · version ${manifest.version} · widget API ${manifest.apiVersion} · ${where}\n{: .fs-3 .text-grey-dk-000 }\n` +
-    (image ? `\n![${manifest.name} with example data](${image})\n` : '');
+    (image ? `\n![${manifest.name} with example data](${image})\n` : '') +
+    // docsImages: the same example with other options, each with those options as its caption
+    more.map(({ src, options }) => {
+      const what = Object.entries(options).map(([k, v]) => `${k}: ${typeof v === 'string' ? v : JSON.stringify(v)}`).join(', ');
+      return `\n![${manifest.name} with ${what}](${src})\n\n\`${cell(what)}\`\n{: .fs-2 .text-grey-dk-000 }\n`;
+    }).join('');
   const [title, ...rest] = readme.split('\n');
   let body = rest.join('\n').replace(/^## Fields$/m, '## Display fields');
   const fields = displayFields(body, manifest);
@@ -121,7 +162,8 @@ export function widgetPage(dir, source, image = null) {
     ? `\n## Filter attributes\n\nPublic values a service's \`filter:\` can read, as \`widget.<attribute>\`; see [Filters](/configuration/filters.html).\n\n` +
       (readmeAttributes ? `${readmeAttributes}\n\n` : '') + (attributes.length ? attributesTable(attributes) : '')
     : '';
-  const options = `## Configuration options\n\n${optionsTable(optionRows(yamlText))}\nEvery widget also takes \`refresh\` (or \`refreshInterval\` in ms), \`fields\` and \`hideErrors\`; see [Services](/configuration/services.html).\n${filterAttributes}`;
+  const items = Object.entries(itemRows(yamlText)).map(([name, rows]) => `\n### Each entry of \`${name}\`\n\n${optionsTable(rows).replace('| Option |', '| Key |')}`).join('');
+  const options = `## Configuration options\n\n${optionsTable(optionRows(yamlText))}${items}\nEvery widget also takes \`refresh\` (or \`refreshInterval\` in ms), \`fields\` and \`hideErrors\`; see [Services](/configuration/services.html).\n${filterAttributes}`;
 
   const example = body.search(/^## Example/m);
   body = example === -1 ? `${body.trimEnd()}\n\n${options}` : `${body.slice(0, example)}${options}\n${body.slice(example)}`;
@@ -211,7 +253,8 @@ export function writeWidgetPages({ site, collectionDir, collectionTag }) {
     const id = path.basename(d);
     copyDocImages(d, path.join(site, 'collection', id));
     const image = fs.existsSync(path.join(images, `${id}.png`)) ? `images/${id}.png` : null;
-    return widgetPage(d, { kind: 'collection', tag: collectionTag }, image);
+    const more = docsImages(d).filter(([name]) => fs.existsSync(path.join(images, `${id}--${name}.png`))).map(([name, options]) => ({ src: `images/${id}--${name}.png`, options }));
+    return widgetPage(d, { kind: 'collection', tag: collectionTag }, image, more);
   });
   const service = all.filter((p) => p.kind === 'service');
   const header = all.filter((p) => p.kind === 'header');

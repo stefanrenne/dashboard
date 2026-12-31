@@ -5,6 +5,9 @@ All user-visible changes. The format follows [Keep a Changelog](https://keepacha
 ## [Unreleased]
 
 ### Added
+- Docs site: a widget page shows a table of a list option's entry keys (widget.yaml `items:`
+  under the option), and an image per `docsImages` entry (the README example with other
+  options, such as another `view`) below the first.
 - Docs site: a widget's own images (setup screenshots) in `widgets/<id>/docs/` of a widget package
   are published next to its page; the README links them as `![...](docs/<file>.png)`.
 

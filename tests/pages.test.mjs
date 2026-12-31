@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import YAML from 'yaml';
-import { attributeRows, displayFields, movedLinks, optionRows, widgetPage, withFieldsInExample, writeWidgetPages } from '../scripts/pages-widgets.mjs';
+import { attributeRows, displayFields, itemRows, movedLinks, optionRows, widgetPage, withFieldsInExample, writeWidgetPages } from '../scripts/pages-widgets.mjs';
 import { exampleEntry, showsData, splitFiles, widgetHashes, useCache } from '../scripts/widget-images.mjs';
 import { tmpDir, COLLECTION_DIR } from './helpers.mjs';
 
@@ -23,6 +23,25 @@ options:
     { name: 'key', type: 'string', required: false, default: undefined, secret: true, description: '' },
     { name: 'mode', type: 'a / b', required: false, default: 'a', secret: false, description: '' },
   ]);
+});
+
+test('itemRows: the keys of a list option\'s items, with their line comments', () => {
+  const yaml = `id: x
+options:
+  view: { type: enum, values: [a, b] }   # not a list
+  integrations:
+    type: list
+    secret: true
+    items:
+      type: { type: enum, values: [ical, icloud], required: true }   # where the events come from
+      showName: { type: boolean, default: false }                     # the name before each title
+    other: 1
+  plain: { type: list }
+`;
+  assert.deepEqual(itemRows(yaml), { integrations: [
+    { name: 'type', type: 'ical / icloud', required: true, default: undefined, secret: false, description: 'Where the events come from' },
+    { name: 'showName', type: 'boolean', required: false, default: false, secret: false, description: 'The name before each title' },
+  ] });
 });
 
 test('widgetPage: info line, options table before the example', () => {
@@ -108,6 +127,9 @@ test('writeWidgetPages: the widgets part, its sections, menu front matter, examp
 
   fs.mkdirSync(path.join(site, 'collection', 'images'), { recursive: true });
   fs.writeFileSync(path.join(site, 'collection', 'images', 'example-counter.png'), '');
+  fs.writeFileSync(path.join(site, 'collection', 'images', 'example-counter--big.png'), '');
+  const manifestFile = path.join(collection, 'widgets', 'example-counter', 'widget.yaml');
+  fs.appendFileSync(manifestFile, '\ndocsImages:\n  big: { size: large }\n  missing: { size: small }\n');
   fs.writeFileSync(path.join(site, 'README.md'), '# Widgets\n');
   const n = writeWidgetPages({ site, collectionDir: collection, collectionTag: 'v9.9.9' });
   assert.deepEqual(n, { collection: 1, service: 1, header: 0, images: 1 });
@@ -116,6 +138,8 @@ test('writeWidgetPages: the widgets part, its sections, menu front matter, examp
   const [, front, body] = page.split(/^---$/m);
   assert.deepEqual(YAML.parse(front), { title: 'Example counter', parent: 'Service widgets', grand_parent: 'Widgets', permalink: '/collection/example-counter.html' }, 'under /widgets/ once served');
   assert.ok(body.includes('](images/example-counter.png)'));
+  assert.ok(body.includes('![Example counter with size: large](images/example-counter--big.png)\n\n`size: large`'), 'a docsImages image with its options as the caption');
+  assert.ok(!body.includes('--missing'), 'one that was not taken is left out');
   assert.ok(body.includes('![Where the key is](example-counter/key.png)'), 'a setup screenshot is linked next to the page');
   assert.equal(fs.readFileSync(path.join(site, 'collection/example-counter/key.png'), 'utf8'), 'png');
   assert.ok(!fs.existsSync(path.join(site, 'collection/example-counter/notes.txt')), 'only images');
@@ -332,12 +356,14 @@ test('widget images: a hash per widget, the cache used while it matches', () => 
   const hashes = widgetHashes(collection);
   const cache = tmpDir('hd-hash-cache-');
   fs.writeFileSync(path.join(cache, 'a.png'), 'A');
+  fs.writeFileSync(path.join(cache, 'a--agenda.png'), 'A agenda');
   fs.writeFileSync(path.join(cache, 'a.hash'), `${hashes.a}\n`);
   fs.writeFileSync(path.join(cache, 'b.png'), 'old B');
   fs.writeFileSync(path.join(cache, 'b.hash'), 'stale\n');
   const out = path.join(tmpDir('hd-hash-out-'), 'images');
   assert.deepEqual(useCache(hashes, cache, out), ['b']);
   assert.equal(fs.readFileSync(path.join(out, 'a.png'), 'utf8'), 'A');
+  assert.equal(fs.readFileSync(path.join(out, 'a--agenda.png'), 'utf8'), 'A agenda', 'its docsImages come along');
   assert.ok(!fs.existsSync(path.join(out, 'b.png')), 'a changed widget does not keep its old image');
   // a widget tried before without an image: its .hash alone, not tried again
   fs.rmSync(path.join(cache, 'a.png'));

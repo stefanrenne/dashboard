@@ -8,6 +8,9 @@
 //   node scripts/widget-images.mjs <out dir> [<collection checkout>] [--cache <dir>]
 //   node scripts/widget-images.mjs --stale <collection checkout> --cache <dir>   (how many to take)
 //
+// A widget.yaml can ask for more images of the same example with other options, for other views:
+//   docsImages: { agenda: { view: agenda } }   -> <id>--agenda.png, shown below <id>.png
+//
 // With a cache (the images of an earlier run), a widget is photographed only when its hash
 // changed: its folder in the collection, the collection's mock, and what draws it here (see
 // RENDER_FILES). Next to each image goes <id>.hash; a widget without an image gets the .hash alone,
@@ -65,13 +68,21 @@ export function useCache(hashes, cache, out) {
       stale.push(id);
       continue;
     }
-    const image = path.join(cache, `${id}.png`);
     if (path.resolve(cache) !== path.resolve(out)) {
-      if (fs.existsSync(image)) fs.copyFileSync(image, path.join(out, `${id}.png`));
+      // the image and those of its docsImages (<id>--<name>.png)
+      for (const f of fs.readdirSync(cache).filter((f) => f === `${id}.png` || (f.startsWith(`${id}--`) && f.endsWith('.png')))) fs.copyFileSync(path.join(cache, f), path.join(out, f));
       fs.writeFileSync(path.join(out, `${id}.hash`), `${hash}\n`);
     }
   }
   return stale;
+}
+
+/** A widget's docsImages: [[name, options]] for its extra images (names as in a file name). */
+export function docsImages(dir) {
+  const manifest = YAML.parse(fs.readFileSync(path.join(dir, 'widget.yaml'), 'utf8'));
+  const images = manifest.docsImages;
+  if (!images || typeof images !== 'object' || Array.isArray(images)) return [];
+  return Object.entries(images).filter(([name, options]) => /^[a-z0-9][a-z0-9-]*$/.test(name) && options && typeof options === 'object' && !Array.isArray(options));
 }
 
 /** The YAML files in a README code block that holds several (`# settings.yaml` ... `# services.yaml` ...). */
@@ -234,6 +245,10 @@ export async function writeWidgetImages({ out, collectionDir, only = null, hashe
       const name = names.has(example.service.name) ? `${example.service.name} (${id})` : example.service.name;
       names.add(name);
       services.set(id, { name, href: example.service.href, icon: example.service.icon, widget: example.service.widget });
+      // the same example with other options (another view): <id>--<name>
+      for (const [variant, options] of docsImages(path.join(widgetsDir, id))) {
+        services.set(`${id}--${variant}`, { name: `${name} (${variant})`, href: example.service.href, icon: example.service.icon, widget: { ...example.service.widget, ...options }, extra: options });
+      }
     }
   }
 
@@ -241,7 +256,7 @@ export async function writeWidgetImages({ out, collectionDir, only = null, hashe
   const write = (file, data) => fs.writeFileSync(path.join(configDir, file), YAML.stringify(data));
   const writeConfig = () => {
     write('settings.yaml', { title: 'Widgets', theme: 'light', color: 'slate', language: 'en', hideVersion: true, disableUpdateCheck: true, layout: { Widgets: { header: false } }, providers });
-    write('services.yaml', [{ Widgets: [...services.values()].map(({ name, ...s }) => ({ [name]: s })) }]);
+    write('services.yaml', [{ Widgets: [...services.values()].map(({ name, extra, ...s }) => ({ [name]: s })) }]);
     write('widgets.yaml', [...header.values()]);
   };
   writeConfig();
@@ -257,7 +272,7 @@ export async function writeWidgetImages({ out, collectionDir, only = null, hashe
     for (const [id, w] of instanceOf()) {
       if (!w) continue;
       // header widgets without server.js (datetime, greeting, ...) have nothing to fetch
-      if (!hasServer(id) || showsData(await app.runtime.get(w.instanceId, {}))) ok.add(id);
+      if (!hasServer(id.split('--')[0]) || showsData(await app.runtime.get(w.instanceId, {}))) ok.add(id);
     }
     return ok;
   };
@@ -267,7 +282,8 @@ export async function writeWidgetImages({ out, collectionDir, only = null, hashe
   const retry = [...services.keys(), ...header.keys()].filter((id) => !ok.has(id) && required);
   if (retry.length) {
     for (const id of retry) {
-      const options = { url: `${mock.url}/${id}`, key: 'test-key', ...(required[id] ?? {}) };
+      const base = id.split('--')[0];
+      const options = { url: `${mock.url}/${base}`, key: 'test-key', ...(required[base] ?? {}), ...(services.get(id)?.extra ?? {}) };
       if (services.has(id)) services.get(id).widget = { type: services.get(id).widget.type, ...options };
       else header.set(id, { [Object.keys(header.get(id))[0]]: options });
     }
