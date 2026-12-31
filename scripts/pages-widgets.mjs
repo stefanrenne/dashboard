@@ -125,6 +125,10 @@ function optionsTable(rows) {
  * The page for one widget folder of the collection at `source.tag`.
  * Returns { id, name, description, markdown } (markdown without front matter).
  */
+const html = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+/** An image with an optional caption (options, in code) for a row of them. */
+const figure = (src, alt, caption) => `<figure><img src="${html(src)}" alt="${html(alt)}">${caption ? `<figcaption><code>${html(caption)}</code></figcaption>` : ''}</figure>`;
+
 export function widgetPage(dir, source, image = null, more = []) {
   const yamlText = fs.readFileSync(path.join(dir, 'widget.yaml'), 'utf8');
   const manifest = YAML.parse(yamlText);
@@ -139,12 +143,16 @@ export function widgetPage(dir, source, image = null, more = []) {
   const where = `[Widget collection](${COLLECTION}) ${source.tag} · [source](${COLLECTION}/tree/${source.tag}/widgets/${id})`;
   const also = (manifest.aliases ?? []).map((a) => ` (or \`${a}\`)`).join('');
   const info = `\`type: ${id}\`${also} · version ${manifest.version} · widget API ${manifest.apiVersion} · ${where}\n{: .fs-3 .text-grey-dk-000 }\n` +
-    (image ? `\n![${manifest.name} with example data](${image})\n` : '') +
-    // docsImages: the same example with other options, each with those options as its caption
-    more.map(({ src, options }) => {
-      const what = Object.entries(options).map(([k, v]) => `${k}: ${typeof v === 'string' ? v : JSON.stringify(v)}`).join(', ');
-      return `\n![${manifest.name} with ${what}](${src})\n\n\`${cell(what)}\`\n{: .fs-2 .text-grey-dk-000 }\n`;
-    }).join('');
+    (image && !more.length ? `\n![${manifest.name} with example data](${image})\n` : '') +
+    // docsImages: the same example with other options, side by side with the first image, each
+    // with those options as its caption
+    (more.length ? `\n<div class="widget-images">\n${[
+      ...(image ? [figure(image, `${manifest.name} with example data`, null)] : []),
+      ...more.map(({ src, options }) => {
+        const what = Object.entries(options).map(([k, v]) => `${k}: ${typeof v === 'string' ? v : JSON.stringify(v)}`).join(', ');
+        return figure(src, `${manifest.name} with ${what}`, what);
+      }),
+    ].join('\n')}\n</div>\n` : '');
   const [title, ...rest] = readme.split('\n');
   let body = rest.join('\n').replace(/^## Fields$/m, '## Display fields');
   const fields = displayFields(body, manifest);
@@ -269,7 +277,7 @@ export function writeWidgetPages({ site, collectionDir, collectionTag }) {
     const list = `\n{% raw %}\n## Service widgets\n\n${table(service, 'collection/')}\n\n## Header widgets\n\n${table(header, 'collection/')}\n{% endraw %}\n`;
     fs.appendFileSync(index, list);
   }
-  return { collection: all.length, service: service.length, header: header.length, images: all.filter((p) => p.markdown.includes('](images/')).length };
+  return { collection: all.length, service: service.length, header: header.length, images: all.filter((p) => /\]\(images\/|src="images\//.test(p.markdown)).length };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

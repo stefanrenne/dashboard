@@ -137,8 +137,8 @@ test('writeWidgetPages: the widgets part, its sections, menu front matter, examp
   const page = fs.readFileSync(path.join(site, 'collection/example-counter.md'), 'utf8');
   const [, front, body] = page.split(/^---$/m);
   assert.deepEqual(YAML.parse(front), { title: 'Example counter', parent: 'Service widgets', grand_parent: 'Widgets', permalink: '/collection/example-counter.html' }, 'under /widgets/ once served');
-  assert.ok(body.includes('](images/example-counter.png)'));
-  assert.ok(body.includes('![Example counter with size: large](images/example-counter--big.png)\n\n`size: large`'), 'a docsImages image with its options as the caption');
+  assert.ok(body.includes('<figure><img src="images/example-counter--big.png" alt="Example counter with size: large"><figcaption><code>size: large</code></figcaption></figure>'), 'a docsImages image with its options as the caption');
+  assert.match(body, /<div class="widget-images">\n<figure><img src="images\/example-counter\.png" alt="Example counter with example data"><\/figure>/, 'beside the first image');
   assert.ok(!body.includes('--missing'), 'one that was not taken is left out');
   assert.ok(body.includes('![Where the key is](example-counter/key.png)'), 'a setup screenshot is linked next to the page');
   assert.equal(fs.readFileSync(path.join(site, 'collection/example-counter/key.png'), 'utf8'), 'png');

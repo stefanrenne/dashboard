@@ -5,6 +5,9 @@ All user-visible changes. The format follows [Keep a Changelog](https://keepacha
 ## [Unreleased]
 
 ### Added
+- Docs site: an "On this page" list on the right of a wide screen, marking the section in view. On
+  a widget's page every `###` section folds (a setup step per service, the keys of a list
+  option), and the example images of its views stand side by side.
 - A calendar integration of a service on the dashboard needs only its type: `- type: sonarr`
   takes the one service with a sonarr widget (widget.yaml `services: true` on the list option).
   `service_name` alone picks one of several; the service's `href` comes along for links.
