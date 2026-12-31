@@ -15,6 +15,8 @@ All user-visible changes. The format follows [Keep a Changelog](https://keepacha
   are published next to its page; the README links them as `![...](docs/<file>.png)`.
 
 ### Fixed
+- Docs: the providers page no longer says a discovered service takes a provider through a
+  label or annotation; it is dropped with a message, as the Docker page says.
 - An empty value under settings.yaml `providers` (a placeholder such as `key: ""`) no longer
   keeps every text option from the page: buttons lost their text. Values shorter than three
   characters are no secrets, as error messages already treated them.

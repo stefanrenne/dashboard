@@ -98,15 +98,8 @@ With `DASHBOARD_FILE_NAS_PASSWORD`, write `"{{DASHBOARD_FILE_NAS_PASSWORD}}"` in
 
 ## Discovered services
 
-A discovered service takes a provider the same way, as the Docker label
-`dashboard.widget.provider` (or `dashboard.widgets[1].provider` for the second widget), or the
-Kubernetes annotation `getdashboard.dev/widget.provider`:
-
-```yaml
-# compose.yaml
-labels:
-  - dashboard.name=Radarr
-  - dashboard.widget.type=radarr
-  - dashboard.widget.url=http://radarr:7878
-  - dashboard.widget.provider=radarr
-```
+A discovered service does not take a provider: a `provider` label or annotation
+(`dashboard.widget.provider`, `getdashboard.dev/widget.provider`), and `provider:` on an entry
+of a list option, are dropped, with a config message. Anyone who can start a container could
+otherwise send a provider's key or password to a server of their own. Set a widget that needs a
+provider in `services.yaml` (see [Docker](docker.md#what-labels-may-do)).
