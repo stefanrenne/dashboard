@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -605,6 +606,19 @@ test('static files: index, client.js, assets, icons, and no path traversal', asy
     assert.equal((await t.get('/icons/my.svg')).headers.get('content-type'), 'image/svg+xml');
     assert.equal((await t.get('/icons/..%2Fsettings.yaml')).status, 404);
     assert.deepEqual(await t.json('/api/health').then((h) => h.ok), true);
+  } finally {
+    await t.close();
+  }
+});
+
+test('a widget\'s client.js is loaded with a hash of the file, so a changed file is fetched anew', async () => {
+  const dir = tmpDir('hd-client-');
+  writeWidget(path.join(dir, 'looky'), { id: 'looky', name: 'L', version: '1.0.0', apiVersion: 2 }, { 'client.js': '// one', 'server.js': 'export default { async fetch() { return {}; } }' });
+  const t = await startApp({ 'settings.yaml': `plugins:\n  - path: ${path.join(dir, 'looky')}\n`, 'services.yaml': '- G:\n    - S:\n        widget: { type: looky }\n' });
+  try {
+    const hash = crypto.createHash('sha256').update('// one').digest('hex').slice(0, 12);
+    const layout = await t.json('/api/layout');
+    assert.equal(layout.widgetTypes.looky.client, `./widgets/looky/client.js?v=${hash}`);
   } finally {
     await t.close();
   }

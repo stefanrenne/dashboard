@@ -549,7 +549,7 @@ export function buildState({ config, registry, groups, extraErrors = [], extraWa
       apiVersion: widget.manifest.apiVersion,
       source: widget.source,
       // relative, so the page also works under settings.base
-      client: widget.hasClient ? `./widgets/${type}/client.js?v=${encodeURIComponent(widget.manifest.version)}` : null,
+      client: widget.hasClient ? `./widgets/${type}/client.js?v=${encodeURIComponent(widget.clientHash ?? widget.manifest.version)}` : null,
       i18n: { ...(widget.i18n.en ?? {}), ...(widget.i18n[lang] ?? {}) },
     };
   }

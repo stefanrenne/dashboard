@@ -18,6 +18,9 @@ All user-visible changes. The format follows [Keep a Changelog](https://keepacha
   are published next to its page; the README links them as `![...](docs/<file>.png)`.
 
 ### Fixed
+- A widget's changed `client.js` reaches the browser at once: the page loads it with a hash of
+  the file in its address instead of the widget's version, which a develop checkout keeps while
+  the file changes.
 - Docs: the providers page no longer says a discovered service takes a provider through a
   label or annotation; it is dropped with a message, as the Docker page says.
 - An empty value under settings.yaml `providers` (a placeholder such as `key: ""`) no longer

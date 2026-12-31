@@ -3,6 +3,7 @@
 // A widget package is a folder with widget.yaml and optionally server.js, client.js,
 // i18n.json and assets/. See docs/extend/api-reference.md for the contract.
 
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -132,6 +133,8 @@ export async function loadWidget(dir, { source = 'builtin' } = {}) {
     server,
     serverUrl, // the worker thread (sandbox.js) imports installed widgets from here
     hasClient: fs.existsSync(path.join(dir, 'client.js')),
+    // the page loads client.js with this in its address: a changed file (a develop checkout keeps its version) is fetched anew
+    clientHash: fs.existsSync(path.join(dir, 'client.js')) ? crypto.createHash('sha256').update(fs.readFileSync(path.join(dir, 'client.js'))).digest('hex').slice(0, 12) : null,
     hasAction: typeof server?.action === 'function', // a button press and the like (runtime.action)
     i18n,
   };
