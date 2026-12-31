@@ -168,6 +168,36 @@ Usage limits are shared with the owner: keep a task's context small.
   the site. Everything else goes in `docs/`.
 - New widget API features are shown in `examples/widget-template` when they are useful to authors.
 
+## Writing style
+
+Every text a person reads follows these rules: the docs (`docs/`, every `README.md`), the
+CHANGELOG, release notes, and the UI's English texts. Code comments, commit messages and this
+file need not, but may.
+
+- Write natural English, as an experienced professional would write it themselves: direct, plain
+  and easy to follow, professional but not distant.
+- No inflated formal language, marketing talk or enthusiasm. Mix short and longer sentences the
+  way they come.
+- Use a list only where it reads better than sentences. No introductions or summaries that add
+  nothing, and no headings a short section does not need.
+- No em dashes (—). Use a comma, a colon, brackets or a new sentence.
+- Avoid the patterns of Wikipedia's
+  [Signs of AI writing](https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing):
+  - inflated words such as crucial, essential, groundbreaking, robust, seamless, innovative,
+    powerful, leverage;
+  - stock phrases such as "in today's digital landscape";
+  - "not only ..., but also ...";
+  - piling on moreover, furthermore, additionally, however, nevertheless;
+  - vague attributions ("experts agree") without a source;
+  - made-up conclusions ("in summary", "overall");
+  - repetition and forced groups of three.
+- Be concrete: say what happens ("the card shows the error"), not an abstract claim ("errors are
+  handled gracefully").
+
+When rewriting existing text, keep its meaning, facts, technical details and nuances, and the
+owner's own way of writing. Add nothing that is not true. Make long, roundabout sentences
+simpler.
+
 ## Pitfalls we already ran into
 
 See `docs/extend/contributing/decisions.md` for the background. In short:

@@ -6,14 +6,14 @@ Pi-hole, the photos in Immich. And when a widget for your service does not exist
 **publish one yourself**, from your own repository, without waiting for anyone.
 {: .fs-6 .fw-300 }
 
-[Get started](#get-started-in-a-minute){: .btn .btn-primary .fs-5 .mb-4 .mb-md-0 .mr-2 }
+[Get started](#get-started){: .btn .btn-primary .fs-5 .mb-4 .mb-md-0 .mr-2 }
 [Browse the widgets](https://getdashboard.dev/widgets/){: .btn .fs-5 .mb-4 .mb-md-0 }
 
 ![The dashboard in dark mode: a header with a greeting, the time, CPU, memory and disk meters, the weather and a search box; three groups of cards (Media, Infrastructure, Home) with live numbers from Plex, Radarr with its download queue, Sonarr, SABnzbd, Seerr, Proxmox, Unraid, Pi-hole, What's up Docker, Traefik, Immich, Paperless-ngx, Nextcloud, Uptime Kuma and Speedtest, green status dots, buttons on the cards (Import finished downloads, Pause downloads for an hour, Reboot node, Stop the array, Pause blocking for 5 minutes, Update all containers, Back up now, Run a speed test now) and a row of bookmark icons](images/screenshot-dark.png)
 
-## Why you will like it
+## What it does
 
-**180+ widgets, ready to go.** Radarr, Sonarr, Plex, Jellyfin, Proxmox, Unraid, TrueNAS,
+**180+ widgets.** Radarr, Sonarr, Plex, Jellyfin, Proxmox, Unraid, TrueNAS,
 Pi-hole, AdGuard, Home Assistant, Immich, Portainer, UniFi, Traefik and many more, plus the
 weather, stocks and a generic JSON mapper for anything with an API. They are installed with the
 dashboard and keep themselves up to date. [See them all](https://getdashboard.dev/widgets/).
@@ -38,12 +38,14 @@ fails. [Button widget](https://getdashboard.dev/widgets/collection/button.html).
 browser; widgets run in a worker with a timeout, so one broken service never takes the page down.
 [Security](extend/security.md).
 
-**Feels at home.** Coming from [homepage](https://gethomepage.dev)? Its `services.yaml`,
+**Coming from homepage.** [homepage](https://gethomepage.dev)'s `services.yaml`,
 `widgets.yaml`, Docker labels and `{{HOMEPAGE_VAR_*}}` variables work as they are (see
-[From homepage](configuration/homepage.md)). Dark and
-light themes, 22 accent colours, tabs, 17 languages, and it installs as an app on your phone.
+[From homepage](configuration/homepage.md)).
 
-## Get started in a minute
+**Themes and languages.** Dark and light themes, 22 accent colours, tabs, 17 languages, and it
+installs as an app on your phone.
+
+## Get started
 
 ```bash
 docker run -d -p 3000:3000 -v ./config:/config ghcr.io/stefanrenne/dashboard:latest
