@@ -61,7 +61,7 @@ providers:
         widget:
           type: calendar
           integrations:
-            - type: icloud
+            - type: icloud-calendar
               provider: icloud             # fills username and password
             - type: sonarr
               url: http://sonarr.lan:8989
