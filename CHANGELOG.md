@@ -5,6 +5,9 @@ All user-visible changes. The format follows [Keep a Changelog](https://keepacha
 ## [Unreleased]
 
 ### Added
+- `provider: <name>` on an entry of a list option, such as a calendar integration
+  (`- type: icloud` with `provider: icloud`): the provider fills the keys the entry leaves out,
+  on the server only.
 - Docs site: a widget page shows a table of a list option's entry keys (widget.yaml `items:`
   under the option), and an image per `docsImages` entry (the README example with other
   options, such as another `view`) below the first.

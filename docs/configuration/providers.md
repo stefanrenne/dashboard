@@ -42,6 +42,34 @@ A widget uses one with `provider: <name>`:
 
 A provider that does not exist is a config error on the widget, shown at the top of the page.
 
+## A provider per list entry
+
+A widget with a list of accounts, such as the calendar's `integrations`, takes a provider on each
+entry: `provider: <name>` there fills the keys that entry leaves out, on the server only.
+
+```yaml
+# settings.yaml
+providers:
+  icloud:
+    username: me@example.com
+    password: "{{DASHBOARD_VAR_ICLOUD_PASSWORD}}"   # an app-specific password
+  sonarr: "{{DASHBOARD_VAR_SONARR_KEY}}"
+
+# services.yaml
+- Home:
+    - Calendar:
+        widget:
+          type: calendar
+          integrations:
+            - type: icloud
+              provider: icloud             # fills username and password
+            - type: sonarr
+              url: http://sonarr.lan:8989
+              provider: sonarr             # a text fills key
+```
+
+A map fills every key it names that the entry leaves out; a text fills `key`.
+
 ## Keeping them secret
 
 - **Nothing under `providers:` reaches the browser.** Every value in it is a secret, also one

@@ -187,6 +187,10 @@ service's widget options (with `type`, the widget of that type) under its own ke
 server. Declare the option `secret: true` (or leave it undeclared): the merged options can hold
 keys. An unknown service is a config message.
 
+**A provider per list entry**: an object in a list option with `provider: <name>` gets the keys
+of `settings.yaml` `providers.<name>` it leaves out (a text provider fills `key`), and loses
+`provider`. Declare the option `secret: true` for the same reason.
+
 A thrown error (or a timeout) shows its message on the card. Secret values in it are replaced by `***`.
 
 ## client.js
@@ -268,6 +272,7 @@ Languages: `en`, `nl`, `fr`, `de`, `es`. Missing keys fall back to English, then
 |---|---|---|
 | 2 | next | `connection: docker` on an option: the connection of a docker.yaml server, as `container:` uses it. Older dashboards ignore the key and pass the name as text. |
 | 2 | next | `discoverable: false` on an option: not taken from a discovered service. Discovered services also lose `frames` options, `provider` and `service_group`/`service_name`. Older dashboards ignore the key. |
+| 2 | next | `provider: <name>` on an entry of a list option fills the keys the entry leaves out. |
 | 2 | next | `images` in widget.yaml, for the setup wizard. Widgets need no change. |
 | 2 | next | With `login: true` every endpoint (also `GET api/widgets/<instanceId>`) answers 401 `{ needsLogin: true }` without a session; the page goes to its login. Widgets need no change. |
 | 2 | next | `confirmWhen` in widget.yaml, and the admin password: `POST api/widgets/<instanceId>/action` answers 401 `{ needsPassword: true }` (or 429 with `retryAfter`) until it has one; the page asks for it. Widgets need no change. |

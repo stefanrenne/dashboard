@@ -264,6 +264,39 @@ test('service_group and service_name pull another service\'s widget options in, 
   }
 });
 
+test('provider: on an entry of a list option fills the keys it leaves out, on the server only', async () => {
+  const dir = tmpDir('hd-item-provider-');
+  writeWidget(dir, { id: 'agenda', name: 'Agenda', version: '1.0.0', apiVersion: 2, options: { integrations: { type: 'list', secret: true } } },
+    { 'server.js': 'export default { fetch: (ctx) => ({ blocks: [{ label: "n", value: JSON.stringify(ctx.options.integrations) }] }) };' });
+  const t = await startApp({
+    'settings.yaml': `plugins:\n  - path: ${dir}\nproviders:\n  icloud: { username: me@example.com, password: "{{DASHBOARD_VAR_ICLOUD_PASSWORD}}" }\n  token: "{{DASHBOARD_VAR_TOKEN}}"\n`,
+    'services.yaml': `
+- Home:
+    - Calendar:
+        widget:
+          type: agenda
+          integrations:
+            - { type: icloud, provider: icloud, username: other@example.com }
+            - { type: sonarr, provider: token }
+            - { type: icloud, provider: nope }
+`,
+  }, { DASHBOARD_VAR_ICLOUD_PASSWORD: 'icloud-app-password', DASHBOARD_VAR_TOKEN: 'token-secret' });
+  try {
+    const raw = await t.get('/api/layout').then((r) => r.text());
+    assert.equal(raw.includes('icloud-app-password'), false);
+    assert.equal(raw.includes('token-secret'), false);
+    const cal = t.app.layout.groups[0].services[0].widgets[0];
+    const data = await t.json(`/api/widgets/${cal.instanceId}`);
+    const [first, second, third] = JSON.parse(data.data.blocks[0].value);
+    assert.deepEqual(first, { type: 'icloud', username: 'other@example.com', password: 'icloud-app-password' });
+    assert.deepEqual(second, { type: 'sonarr', key: 'token-secret' });
+    assert.deepEqual(third, { type: 'icloud' });
+    assert.ok(t.app.layout.messages.errors.some((e) => /provider "nope" is not in settings.yaml providers/.test(e.message)));
+  } finally {
+    await t.close();
+  }
+});
+
 test('refreshInterval, fields and hide_errors belong to the dashboard, not the widget', async () => {
   const upstream = await serve((req, res) => res.end(JSON.stringify({ a: 1, b: 2, c: 3 })));
   const t = await startApp({

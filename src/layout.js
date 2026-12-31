@@ -68,11 +68,12 @@ export function buildState({ config, registry, groups, extraErrors = [], extraWa
     }
   };
   collect(groups);
-  function withReferences(value, where, depth = 0) {
+  function withReferences(value, where, depth = 0, inList = false) {
     if (depth > 3) return value;
-    if (Array.isArray(value)) return value.map((v) => withReferences(v, where, depth + 1));
+    if (Array.isArray(value)) return value.map((v) => withReferences(v, where, depth + 1, true));
     if (!isPlainObject(value)) return value;
-    const out = Object.fromEntries(Object.entries(value).map(([k, v]) => [k, withReferences(v, where, depth + 1)]));
+    let out = Object.fromEntries(Object.entries(value).map(([k, v]) => [k, withReferences(v, where, depth + 1)]));
+    if (inList && out.provider !== undefined) out = withItemProvider(out, where);
     if (out.service_group === undefined || out.service_name === undefined) return out;
     // a label could borrow a configured widget's key and point the url elsewhere
     if (where.discovered) {
@@ -87,6 +88,27 @@ export function buildState({ config, registry, groups, extraErrors = [], extraWa
       return out;
     }
     return { ...widget.options, ...out };
+  }
+
+  /**
+   * `provider: <name>` on an entry of a list option (an `integrations` entry):
+   * settings.providers.<name> fills the keys the object leaves out, on the server only. A map
+   * fills the keys it names; a text (an API key) fills `key`.
+   */
+  function withItemProvider(item, where) {
+    const { provider: name, ...rest } = item;
+    if (where.discovered) {
+      errors.push({ ...where, message: `provider: not taken from a discovered service; set this widget in services.yaml` });
+      return rest;
+    }
+    const provider = providers[String(name)];
+    if (provider === undefined) {
+      errors.push({ ...where, message: `provider "${name}" is not in settings.yaml providers` });
+      return rest;
+    }
+    if (typeof provider === 'string' || typeof provider === 'number') return { key: String(provider), ...rest };
+    if (!isPlainObject(provider)) return rest;
+    return { ...provider, ...rest };
   }
 
   /**
